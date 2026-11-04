@@ -1,0 +1,21 @@
+# Operating system files
+.DS_Store
+Thumbs.db
+
+# Environment and secret files
+.env
+.env.*
+!.env.example
+
+# Dependencies and generated output
+node_modules/
+dist/
+coverage/
+
+# Local editor and agent files
+.idea/
+.vscode/
+.codex/
+AGENTS.md
+memory-bank/
+openspec/
