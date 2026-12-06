@@ -1,3 +1,5 @@
+const API_BASE_URL = 'http://localhost:3000';
+
 const sessions = [
   {
     id: 'session-01', number: 'SESSION 01', title: '精品咖啡入門',
@@ -20,7 +22,8 @@ const sessions = [
 ];
 
 const form = document.querySelector('#registration-form');
-const success = document.querySelector('.form-success');
+const formStatus = document.querySelector('.form-status');
+const submitButton = form.querySelector('button[type="submit"]');
 const carousel = document.querySelector('.session-carousel');
 const searchInput = document.querySelector('#session-search-input');
 const searchStatus = document.querySelector('#session-search-status');
@@ -65,13 +68,61 @@ const selectSession = (sessionId) => {
   window.setTimeout(() => sessionSelect.focus(), 350);
 };
 
-form.addEventListener('submit', (event) => {
+const showFormStatus = (message, state) => {
+  formStatus.textContent = message;
+  formStatus.className = `form-status ${state}`;
+};
+
+let submitting = false;
+form.addEventListener('submit', async (event) => {
   event.preventDefault();
+  if (submitting) return;
+
   const name = form.elements.name.value.trim();
+  const email = form.elements.email.value.trim();
   const session = sessions.find((item) => item.id === form.elements.session.value);
-  success.textContent = `謝謝你，${name}！已收到「${session.title}｜${session.number}」的報名意願。主辦方補充活動資訊後會再與你聯繫。`;
-  success.classList.add('visible');
-  form.reset();
+  if (!name) {
+    showFormStatus('請填寫姓名。', 'error');
+    form.elements.name.focus();
+    return;
+  }
+  if (!form.elements.email.validity.valid || !email) {
+    showFormStatus('請填寫有效的 Email。', 'error');
+    form.elements.email.focus();
+    return;
+  }
+  if (!session || session.status === 'closed') {
+    showFormStatus('請選擇可報名的場次。', 'error');
+    sessionSelect.focus();
+    return;
+  }
+
+  submitting = true;
+  submitButton.disabled = true;
+  showFormStatus('正在送出報名意願…', 'pending');
+  try {
+    const response = await fetch(`${API_BASE_URL}/api/registrations`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name, email, sessionId: session.id }),
+    });
+    if (response.status !== 201) {
+      showFormStatus(response.status === 400 ? '報名資料未通過檢查，請確認後重試。' : '送出失敗，請稍後重試。', 'error');
+      return;
+    }
+
+    const created = await response.json();
+    if (!created || typeof created.id !== 'string' || created.sessionId !== session.id) {
+      throw new Error('Invalid registration response');
+    }
+    showFormStatus(`已收到「${session.title}｜${session.number}」的報名意願。活動資訊待主辦方補充。`, 'success');
+    form.reset();
+  } catch {
+    showFormStatus('無法連接報名服務，請確認服務已啟動後重試。', 'error');
+  } finally {
+    submitting = false;
+    submitButton.disabled = false;
+  }
 });
 
 searchInput.addEventListener('input', (event) => renderSessions(event.target.value));
