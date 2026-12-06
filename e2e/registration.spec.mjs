@@ -1,8 +1,45 @@
 import { expect, test } from '@playwright/test';
 
 const apiBaseUrl = 'http://127.0.0.1:3000';
+const workerApiBaseUrl = 'https://coffee-workshop-api.madihsiang.workers.dev';
 const fakeName = 'E2E 測試使用者';
 const fakeEmail = 'e2e@example.invalid';
+
+test.beforeEach(async ({ page }) => {
+  const registrations = [];
+  const token = 'a'.repeat(43);
+  let authenticated = false;
+  await page.route(`${workerApiBaseUrl}/api/**`, async (route) => {
+    const request = route.request();
+    const path = new URL(request.url()).pathname;
+    const headers = {
+      'Access-Control-Allow-Origin': 'http://localhost:8000',
+      'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+      'Access-Control-Allow-Headers': 'Content-Type, Authorization',
+      'Content-Type': 'application/json',
+    };
+    if (request.method() === 'OPTIONS') return route.fulfill({ status: 204, headers });
+    if (path === '/api/registrations' && request.method() === 'POST') {
+      const registration = { ...request.postDataJSON(), id: 'test-id', createdAt: new Date().toISOString() };
+      registrations.push(registration);
+      return route.fulfill({ status: 201, headers, body: JSON.stringify(registration) });
+    }
+    if (path === '/api/admin/login' && request.method() === 'POST') {
+      authenticated = true;
+      return route.fulfill({ status: 200, headers, body: JSON.stringify({ authenticated: true, token }) });
+    }
+    if (path === '/api/admin/registrations' && request.method() === 'GET') {
+      const allowed = authenticated && request.headers().authorization === `Bearer ${token}`;
+      return route.fulfill({ status: allowed ? 200 : 401, headers,
+        body: JSON.stringify(allowed ? { registrations } : { code: 'unauthorized' }) });
+    }
+    if (path === '/api/admin/logout' && request.method() === 'POST') {
+      authenticated = false;
+      return route.fulfill({ status: 204, headers });
+    }
+    return route.fulfill({ status: 405, headers, body: JSON.stringify({ code: 'method_not_allowed' }) });
+  });
+});
 
 test('成功報名後，管理員可在頁面查詢', async ({ page }) => {
   await page.goto('/');
@@ -11,7 +48,7 @@ test('成功報名後，管理員可在頁面查詢', async ({ page }) => {
   await page.getByLabel('報名場次').selectOption('session-01');
 
   const createdResponse = page.waitForResponse((response) =>
-    response.url() === `${apiBaseUrl.replace('127.0.0.1', 'localhost')}/api/registrations`
+    response.url() === `${workerApiBaseUrl}/api/registrations`
     && response.request().method() === 'POST');
   await page.getByRole('button', { name: /送出報名意願/ }).click();
   expect((await createdResponse).status()).toBe(201);

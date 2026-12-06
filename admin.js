@@ -1,4 +1,5 @@
-const API_BASE_URL = 'http://localhost:3000';
+const API_BASE_URL = 'https://coffee-workshop-api.madihsiang.workers.dev';
+let adminToken = null;
 
 const loginPanel = document.querySelector('#login-panel');
 const listPanel = document.querySelector('#list-panel');
@@ -56,15 +57,22 @@ function renderRegistrations(registrations) {
   retryButton.hidden = true;
 }
 
-async function loadRegistrations({ initial = false } = {}) {
-  if (!initial) showList();
+async function loadRegistrations() {
+  if (!adminToken) {
+    showLogin();
+    return;
+  }
+  showList();
   listStatus.textContent = '正在載入報名資料…';
   listStatus.className = 'status';
   retryButton.hidden = true;
   try {
-    const response = await fetch(`${API_BASE_URL}/api/admin/registrations`, { credentials: 'include' });
+    const response = await fetch(`${API_BASE_URL}/api/admin/registrations`, {
+      headers: { Authorization: `Bearer ${adminToken}` },
+    });
     if (response.status === 401) {
-      showLogin(initial ? '' : '登入已失效，請重新登入。', !initial);
+      adminToken = null;
+      showLogin('登入已失效，請重新登入。', true);
       return;
     }
     if (response.status === 503) {
@@ -77,18 +85,14 @@ async function loadRegistrations({ initial = false } = {}) {
     showList();
     listStatus.textContent = `共 ${data.registrations.length} 筆報名資料`;
   } catch {
-    if (initial) {
-      showLogin('無法連接管理服務，請確認後端已啟動。', true);
-    } else {
-      showList();
-      listStatus.textContent = '載入失敗，請稍後重試。';
-      listStatus.className = 'status error';
-      listContent.hidden = false;
-      rows.replaceChildren();
-      emptyState.hidden = true;
-      tableWrap.hidden = true;
-      retryButton.hidden = false;
-    }
+    showList();
+    listStatus.textContent = '載入失敗，請稍後重試。';
+    listStatus.className = 'status error';
+    listContent.hidden = false;
+    rows.replaceChildren();
+    emptyState.hidden = true;
+    tableWrap.hidden = true;
+    retryButton.hidden = false;
   }
 }
 
@@ -101,7 +105,6 @@ loginForm.addEventListener('submit', async (event) => {
   try {
     const response = await fetch(`${API_BASE_URL}/api/admin/login`, {
       method: 'POST',
-      credentials: 'include',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         username: loginForm.elements.username.value,
@@ -117,10 +120,14 @@ loginForm.addEventListener('submit', async (event) => {
       return;
     }
     if (!response.ok) throw new Error('Login failed');
+    const data = await response.json();
+    if (!data || data.authenticated !== true || typeof data.token !== 'string'
+      || !/^[A-Za-z0-9_-]{43}$/.test(data.token)) throw new Error('Invalid login response');
+    adminToken = data.token;
     loginForm.elements.password.value = '';
     await loadRegistrations();
   } catch {
-    showLogin('無法登入，請確認管理服務已啟動後重試。', true);
+    showLogin('無法登入，請稍後重試。', true);
   } finally {
     button.disabled = false;
   }
@@ -131,9 +138,10 @@ logoutButton.addEventListener('click', async () => {
   try {
     const response = await fetch(`${API_BASE_URL}/api/admin/logout`, {
       method: 'POST',
-      credentials: 'include',
+      headers: { Authorization: `Bearer ${adminToken}` },
     });
     if (response.status !== 204 && response.status !== 401) throw new Error('Logout failed');
+    adminToken = null;
     loginForm.reset();
     showLogin('已登出。');
   } catch {
@@ -145,7 +153,7 @@ logoutButton.addEventListener('click', async () => {
 });
 
 retryButton.addEventListener('click', () => loadRegistrations());
-loadRegistrations({ initial: true });
+showLogin();
 window.setInterval(() => {
   if (!listPanel.hidden) loadRegistrations();
 }, 60_000);

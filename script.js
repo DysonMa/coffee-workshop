@@ -1,4 +1,4 @@
-const API_BASE_URL = 'http://localhost:3000';
+const API_BASE_URL = 'https://coffee-workshop-api.madihsiang.workers.dev';
 
 const sessions = [
   {
@@ -118,7 +118,7 @@ form.addEventListener('submit', async (event) => {
     showFormStatus(`已收到「${session.title}｜${session.number}」的報名意願。活動資訊待主辦方補充。`, 'success');
     form.reset();
   } catch {
-    showFormStatus('無法連接報名服務，請確認服務已啟動後重試。', 'error');
+    showFormStatus('無法連接報名服務，請稍後重試。', 'error');
   } finally {
     submitting = false;
     submitButton.disabled = false;

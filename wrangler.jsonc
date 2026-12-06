@@ -1,0 +1,19 @@
+{
+  "name": "coffee-workshop-api",
+  "main": "worker/index.mjs",
+  "compatibility_date": "2026-12-06",
+  "account_id": "079ca77ea610c29fb5caa06f94f3b35e",
+  "vars": {
+    "FRONTEND_ORIGIN": "https://dysonma.github.io"
+  },
+  "secrets": {
+    "required": ["ADMIN_USERNAME", "ADMIN_PASSWORD"]
+  },
+  "d1_databases": [
+    {
+      "binding": "coffee_workshop",
+      "database_name": "coffee-workshop",
+      "database_id": "74e45e30-fc19-4f87-91c2-879a00b99404"
+    }
+  ]
+}

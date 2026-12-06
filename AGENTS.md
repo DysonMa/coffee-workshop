@@ -4,7 +4,7 @@
 
 - 產品：活動展示與工作坊報名平台，服務獨立講師、小型主辦方與地方品牌。
 - 目標：快速建立具品牌感的活動頁，串起預覽、模擬報名與結果查看。
-- 目前已有靜態活動頁、獨立的本機 Node.js 報名 API、SQLite 報名保存與本機管理員查看頁；其他平台功能仍屬規劃。
+- 目前已有靜態活動頁、本機 Node.js／SQLite 報名 API、已部署的 Cloudflare Worker／D1 API 與本機管理員查看頁；其他平台功能仍屬規劃。
 - 已有供 Playwright E2E 使用的 `package.json` 與 lockfile；尚無 CI。已有 `.env.example` 與 Node.js 前端、API 整合檢查。
 - 此目錄目前已初始化 Git；使用 Git 指令前仍須確認環境。
 - 文件中的已完成敘述不是實作證據；功能與命令須以實際檔案確認。
@@ -30,7 +30,7 @@ PRD 中影片生成的問題仍待釐清，不屬於已確認的活動平台 MVP
 - 頁面素材位於 `assets/pictures/`，內容依 `assets/content.md`；修改活動頁時優先使用既有素材與已確認內容，不自行補造日期、地點、費用、名額或講師／學員心得。
 - 第一版頁面語言使用 `Coffee Journey Studio`、`Workshop`、`Offering`、`Session`、`Registration` 與 `FAQ`。
 - `Session` 以 Carousel + Card 呈現；每張場次卡必須包含日期、剩餘名額與報名狀態 Badge。可報名與報名快結束保留 CTA；報名截止必須停用 CTA 並說明截止原因。
-- `Registration Form` 必須保留姓名、Email、報名場次三個欄位。表單透過本機 Node.js API 提交，後端保存至本地 SQLite；不加入付款、加購或即時預訂。
+- `Registration Form` 必須保留姓名、Email、報名場次三個欄位。表單目前透過 Worker API 提交並保存至遠端測試 D1；本機 Node.js API 仍可獨立保存至本機 SQLite。不加入付款、加購或即時預訂。
 - 日期、地點、費用、名額等內容文件未提供時，顯示「待填寫」或清楚的資料待補說明，不以看似真實的示範值掩蓋缺資料。
 - 目前靜態頁不代表預定的 React/Vite SPA 已完成；若要轉換技術架構，須先確認任務範圍，不可將靜態頁狀態誤記為既有 SPA runtime。
 
@@ -48,6 +48,7 @@ PRD 中影片生成的問題仍待釐清，不屬於已確認的活動平台 MVP
 - `memory-bank/`：產品、技術、設計、架構、實作計畫與進度文件。
 - `frontend/server.mjs`：只提供活動頁與圖片的本機靜態服務。
 - `server/`：本機 Node.js HTTP JSON API、輸入驗證、管理員認證與 SQLite 資料邊界；目前沒有第三方執行期依賴。
+- `worker/`：已部署的 Cloudflare Worker API，透過 D1 Binding 存取同一遠端測試資料庫。
 - 目前無局部 `AGENTS.md`；不為空目錄或少量文件另建規則。
 - 日後僅在重要子目錄有明顯不同規則時，考慮新增局部 `AGENTS.md`。
 
@@ -57,7 +58,7 @@ PRD 中影片生成的問題仍待釐清，不屬於已確認的活動平台 MVP
 - 完整技術與建議目錄見技術棧文件；其中 `src/` 結構目前尚不存在。
 - 建立骨架後，業務規則放在對應功能模組的小型函式或 hooks。
 - route、UI、CLI、worker、background task 與外部 API adapter 只負責入口及協調。
-- 禁止上述入口承載完整業務邏輯；目前 CLI、worker 及外部 API 均未建立，本機 HTTP API 入口只負責協調。
+- 禁止上述入口承載完整業務邏輯；目前已有 Worker API 入口，本機 HTTP API 入口亦只負責協調，CLI 與其他外部 API 尚未建立。
 - 預定依賴：入口／UI → 功能邏輯 → 共享契約及窄資料介面；禁止反向依賴。
 - 本機儲存實作封裝在資料邊界，UI 不直接散佈 `localStorage` 操作。
 - 共用模組只抽取實際重用且責任一致的部分，避免萬用工具集合。
@@ -65,8 +66,8 @@ PRD 中影片生成的問題仍待釐清，不屬於已確認的活動平台 MVP
 
 ## Schema、版本與設定
 
-- 目前有工作坊報名的基本驗證與本地 SQLite v1 資料表；沒有 ORM 或通用 migration 架構。
-- 資料表首次啟動時初始化；既有格式不相容時拒絕啟動，不自動清空資料。
+- 目前有工作坊報名的基本驗證、本地 SQLite v1 資料表及相同結構的遠端測試 D1 migration；沒有 ORM。
+- 本機 SQLite 資料表首次啟動時初始化；D1 報名與管理員 session 資料表由 migration 建立，不由 API 啟動時重建或清空。
 - 實作時以驗證 schema 推導共享型別，功能模型只涵蓋 MVP 所需資料。
 - 本機保存建立後，僅在儲存格式與功能模型實際不同時分離 persistence model。
 - SQLite 報名資料使用簡單版本號；格式不相容時拒絕啟動，須由使用者自行處理資料檔。
@@ -82,7 +83,7 @@ PRD 中影片生成的問題仍待釐清，不屬於已確認的活動平台 MVP
 - `node --test frontend/server.test.mjs` 與 `node --test server/api.test.mjs` 可執行整合檢查。
 - `node --test server/registration-store.test.mjs` 可執行 SQLite 資料層檢查。
 - `node --test server/admin-auth.test.mjs server/admin-routes.test.mjs` 可執行不需監聽埠的管理員認證與路由檢查。
-- `npm ci`、`npx playwright install chromium` 與 `npm run test:e2e` 可安裝並執行本機瀏覽器測試；測試使用獨立暫存 SQLite 檔。
+- `npm ci`、`npx playwright install chromium` 與 `npm run test:e2e` 可安裝並執行本機瀏覽器測試；前端 Worker 請求會由測試攔截，獨立的本機 API 測試使用暫存 SQLite 檔。
 - build、lint、format、typecheck 與 CI：`Not available yet`。
 - ESLint、Prettier、Vitest 仍屬 Planned；Playwright 已可用於 E2E。
 - Markdown lint 與 CI 尚未設定；新增設定後才記錄其真實入口。
