@@ -5,7 +5,7 @@
 - 產品：活動展示與工作坊報名平台，服務獨立講師、小型主辦方與地方品牌。
 - 目標：快速建立具品牌感的活動頁，串起預覽、模擬報名與結果查看。
 - 目前已有靜態活動頁、獨立的本機 Node.js 報名 API、SQLite 報名保存與本機管理員查看頁；其他平台功能仍屬規劃。
-- 尚無套件設定、lockfile 或 CI；已有 `.env.example` 與 Node.js 前端、API 整合檢查。
+- 已有供 Playwright E2E 使用的 `package.json` 與 lockfile；尚無 CI。已有 `.env.example` 與 Node.js 前端、API 整合檢查。
 - 此目錄目前已初始化 Git；使用 Git 指令前仍須確認環境。
 - 文件中的已完成敘述不是實作證據；功能與命令須以實際檔案確認。
 
@@ -71,7 +71,7 @@ PRD 中影片生成的問題仍待釐清，不屬於已確認的活動平台 MVP
 - 本機保存建立後，僅在儲存格式與功能模型實際不同時分離 persistence model。
 - SQLite 報名資料使用簡單版本號；格式不相容時拒絕啟動，須由使用者自行處理資料檔。
 - 復原只處理本應用資料；勿清除其他瀏覽器儲存內容。
-- 套件版本待初始化時明訂，使用 npm 並同步維護 manifest 與 lockfile。
+- 測試套件版本已在 npm manifest 明訂；更新依賴時同步維護 lockfile。
 - 設定變更應同步更新範例及文件，範例只放非敏感預設值或佔位值。
 - 前端設定會公開；secrets、正式憑證及私密 API keys 不可放入前端或版本控制。
 
@@ -82,8 +82,9 @@ PRD 中影片生成的問題仍待釐清，不屬於已確認的活動平台 MVP
 - `node --test frontend/server.test.mjs` 與 `node --test server/api.test.mjs` 可執行整合檢查。
 - `node --test server/registration-store.test.mjs` 可執行 SQLite 資料層檢查。
 - `node --test server/admin-auth.test.mjs server/admin-routes.test.mjs` 可執行不需監聽埠的管理員認證與路由檢查。
-- npm scripts、安裝、build、lint、format、typecheck、E2E 與 CI：`Not available yet`。
-- npm、ESLint、Prettier、Vitest、Playwright 均屬 Planned，不能宣稱可用。
+- `npm ci`、`npx playwright install chromium` 與 `npm run test:e2e` 可安裝並執行本機瀏覽器測試；測試使用獨立暫存 SQLite 檔。
+- build、lint、format、typecheck 與 CI：`Not available yet`。
+- ESLint、Prettier、Vitest 仍屬 Planned；Playwright 已可用於 E2E。
 - Markdown lint 與 CI 尚未設定；新增設定後才記錄其真實入口。
 - 可先用 `wc -l AGENTS.md README.md` 檢查文件長度，並核對相對連結。
 - Git 初始化後才可用 `git diff --check`、`git diff` 與 `git status --short`。

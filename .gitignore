@@ -11,7 +11,11 @@ Thumbs.db
 node_modules/
 dist/
 coverage/
-server/data/*.sqlite*
+test-results/
+playwright-report/
+
+# Local SQLite databases and their WAL/journal sidecar files
+*.sqlite*
 
 # Local editor and agent files
 .idea/

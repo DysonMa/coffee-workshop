@@ -4,7 +4,7 @@ Coffee Journey Studio 是活動展示與工作坊報名的本機示範。前端�
 
 ## 使用方式
 
-需 Node.js 22.18.0 或更新的 22.x 版本，前端與後端分別啟動。後端使用內建 `node:sqlite`，啟動時可能顯示實驗性功能警告。前端必須透過本機 HTTP 網址開啟；不要直接以 `file://` 開啟 `index.html`。此專案不需 Python、npm 套件或 API key。
+需 Node.js 22.18.0 或更新的 22.x 版本，前端與後端分別啟動。後端使用內建 `node:sqlite`，啟動時可能顯示實驗性功能警告。前端必須透過本機 HTTP 網址開啟；不要直接以 `file://` 開啟 `index.html`。啟動網站不需安裝 npm 套件或 API key；執行 Playwright E2E 測試才需要開發依賴。
 
 終端機一，在專案根目錄啟動後端：
 
@@ -89,12 +89,39 @@ node --test server/admin-auth.test.mjs server/admin-routes.test.mjs
 node --test frontend/server.test.mjs
 ```
 
+### Playwright 瀏覽器測試
+
+在專案根目錄安裝鎖定版本的測試依賴與 Chromium，然後執行：
+
+```bash
+npm ci
+npx playwright install chromium
+npm run test:e2e
+```
+
+若要開啟 Chromium 視窗觀看操作，在專案根目錄執行：
+
+```bash
+npm run test:e2e -- --headed
+```
+
+若要開啟 Playwright 測試介面並手動選擇測項，在專案根目錄執行：
+
+```bash
+npm run test:e2e -- --ui
+```
+
+介面會列出 `e2e/registration.spec.mjs` 中的測試；在測試名稱旁按執行圖示，可單獨執行該測項，也可選整個檔案或全部測試。`--ui` 會顯示測試步驟、錯誤、網路請求與 Trace。
+
+預設指令以無視窗模式執行；加上 `--headed` 會依序顯示成功報名與管理員查詢、錯誤輸入、未登入存取三個流程，全部完成後自動關閉瀏覽器。測試會自行啟動本機 `localhost:8000` 前端與 `127.0.0.1:3000` 後端；執行前請先停止占用這兩個埠的服務。後端使用獨立的暫存 SQLite 檔和假管理員帳密，不會讀寫預設 `server/data/registrations.sqlite` 或 `.env`。測試結束後會移除暫存資料庫。失敗時的錯誤輸出、Trace 與截圖保留在 `test-results/`，HTML 報告在 `playwright-report/`；兩個目錄均不提交 Git。可用 `npx playwright show-trace <trace.zip 路徑>` 檢視 Trace。
+
 ### 本次驗證狀態（2026-12-06）
 
 - `node --check server/index.mjs`、`node --check server/admin-auth.mjs`、`node --check server/admin-routes.mjs`、`node --check admin.js` 與 `node --check frontend/server.mjs` 已通過。
 - `node --test server/registration-store.test.mjs server/admin-auth.test.mjs server/admin-routes.test.mjs` 已通過 6/6：涵蓋 SQLite 建表與重開、參數化寫入、管理員登入狀態、登出、過期、未授權查詢與來源限制。
 - `node --test server/api.test.mjs` 在目前執行環境因無法監聽 `127.0.0.1`（`EPERM`）僅通過資料檔錯誤的 1/3 項，HTTP 契約與重啟後管理員 GET 未完成驗證；`node --test frontend/server.test.mjs` 同因 `EPERM` 未通過。不能將這些檢查視為已通過。
-- `openspec validate add-registration-admin-dashboard --strict` 與 `git diff --check` 已通過。Lint、typecheck、E2E 與 CI 尚未設定。
+- `openspec validate add-registration-admin-dashboard --strict` 與 `git diff --check` 已通過。當時 lint、typecheck、E2E 與 CI 尚未設定。
+- 新增 Playwright E2E 後，`npm run test:e2e` 已於 2026-12-06 通過 3/3：成功報名與管理員查詢、錯誤輸入、未登入存取。Lint、typecheck 與 CI 仍未設定。
 
 ## 目前範圍
 
