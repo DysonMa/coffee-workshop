@@ -11,6 +11,7 @@ Thumbs.db
 node_modules/
 dist/
 coverage/
+server/data/*.sqlite*
 
 # Local editor and agent files
 .idea/

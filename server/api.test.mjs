@@ -1,21 +1,27 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
 
 const origin = 'http://localhost:8000';
 const port = 30_000 + Math.floor(Math.random() * 20_000);
 const baseUrl = `http://127.0.0.1:${port}/api/registrations`;
 
-async function startServer() {
+async function startServer(databasePath) {
   const child = spawn(process.execPath, ['server/index.mjs'], {
     cwd: new URL('..', import.meta.url),
-    env: { ...process.env, PORT: String(port), FRONTEND_ORIGIN: origin },
+    env: { ...process.env, PORT: String(port), FRONTEND_ORIGIN: origin, REGISTRATION_DB_PATH: databasePath },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
   let output = '';
+  let errors = '';
   await new Promise((resolve, reject) => {
     const timer = setTimeout(() => reject(new Error('API startup timed out')), 5_000);
+    child.stderr.on('data', (chunk) => { errors += chunk.toString(); });
     child.stdout.on('data', (chunk) => {
       output += chunk.toString();
       if (output.includes('報名 API 已啟動')) {
@@ -24,7 +30,10 @@ async function startServer() {
       }
     });
     child.on('error', reject);
-    child.on('exit', (code) => reject(new Error(`API exited during startup: ${code}`)));
+    child.on('exit', (code) => {
+      clearTimeout(timer);
+      reject(new Error(`API exited during startup: ${code}\n${errors}`));
+    });
   });
   return { child, output: () => output };
 }
@@ -39,9 +48,12 @@ async function post(body, headers = { 'Content-Type': 'application/json', Origin
   return fetch(baseUrl, { method: 'POST', headers, body: typeof body === 'string' ? body : JSON.stringify(body) });
 }
 
-test('registration API validates, stores, queries and clears on restart', async () => {
-  let running = await startServer();
+test('registration API validates, stores, queries and persists on restart', async () => {
+  const testDirectory = await mkdtemp(join(tmpdir(), 'registration-api-'));
+  const databasePath = join(testDirectory, 'registrations.sqlite');
+  let running;
   try {
+    running = await startServer(databasePath);
     let response = await fetch(baseUrl);
     assert.deepEqual(await response.json(), { registrations: [] });
 
@@ -66,6 +78,7 @@ test('registration API validates, stores, queries and clears on restart', async 
     assert.equal(first.sessionId, 'session-01');
     assert.ok(first.id);
     assert.ok(!Number.isNaN(Date.parse(first.createdAt)));
+    assert.deepEqual(Object.keys(first), ['id', 'name', 'email', 'sessionId', 'createdAt']);
 
     response = await post({ name: '第二位', email: 'second@example.com', sessionId: 'session-02' });
     assert.equal(response.status, 201);
@@ -102,10 +115,40 @@ test('registration API validates, stores, queries and clears on restart', async 
     assert.ok(!running.output().includes('session-01'));
 
     await stopServer(running.child);
-    running = await startServer();
+    running = await startServer(databasePath);
     response = await fetch(baseUrl);
-    assert.deepEqual(await response.json(), { registrations: [] });
+    assert.deepEqual(await response.json(), { registrations: [first, second] });
   } finally {
-    if (running.child.exitCode === null) await stopServer(running.child);
+    if (running && running.child.exitCode === null && running.child.signalCode === null) await stopServer(running.child);
+    await rm(testDirectory, { recursive: true, force: true });
+  }
+});
+
+test('registration API refuses an unusable or incompatible database', async () => {
+  const testDirectory = await mkdtemp(join(tmpdir(), 'registration-api-invalid-'));
+  try {
+    const incompatiblePath = join(testDirectory, 'incompatible.sqlite');
+    const database = new DatabaseSync(incompatiblePath);
+    database.exec('PRAGMA user_version = 2');
+    database.close();
+
+    for (const databasePath of [testDirectory, incompatiblePath]) {
+      const child = spawn(process.execPath, ['server/index.mjs'], {
+        cwd: new URL('..', import.meta.url),
+        env: { ...process.env, PORT: String(port), FRONTEND_ORIGIN: origin, REGISTRATION_DB_PATH: databasePath },
+        stdio: ['ignore', 'pipe', 'pipe'],
+      });
+      let output = '';
+      child.stdout.on('data', (chunk) => { output += chunk.toString(); });
+      const [code] = await once(child, 'exit');
+      assert.notEqual(code, 0);
+      assert.ok(!output.includes('報名 API 已啟動'));
+    }
+
+    const reopened = new DatabaseSync(incompatiblePath);
+    assert.equal(reopened.prepare('PRAGMA user_version').get().user_version, 2);
+    reopened.close();
+  } finally {
+    await rm(testDirectory, { recursive: true, force: true });
   }
 });

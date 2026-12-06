@@ -1,11 +1,13 @@
 import { createServer } from 'node:http';
+import { isAbsolute } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { createRegistrationStore } from './registration-store.mjs';
 import { validateRegistration } from './validate-registration.mjs';
 
 const host = '127.0.0.1';
 const port = Number(process.env.PORT ?? 3000);
 const frontendOrigin = process.env.FRONTEND_ORIGIN ?? 'http://localhost:8000';
-const registrations = createRegistrationStore();
+const databasePath = process.env.REGISTRATION_DB_PATH ?? fileURLToPath(new URL('./data/registrations.sqlite', import.meta.url));
 
 if (!Number.isInteger(port) || port < 1 || port > 65535) {
   throw new Error('PORT must be an integer between 1 and 65535');
@@ -20,6 +22,11 @@ try {
 if (parsedOrigin.origin !== frontendOrigin || parsedOrigin.protocol !== 'http:' || !['localhost', '127.0.0.1'].includes(parsedOrigin.hostname)) {
   throw new Error('FRONTEND_ORIGIN must be a local HTTP origin');
 }
+if (!databasePath || !isAbsolute(databasePath)) {
+  throw new Error('REGISTRATION_DB_PATH must be an absolute path');
+}
+
+const registrations = createRegistrationStore(databasePath);
 
 function sendJson(response, status, body, headers = {}) {
   response.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', ...headers });
@@ -75,7 +82,11 @@ const server = createServer(async (request, response) => {
   }
 
   if (request.method === 'GET') {
-    sendJson(response, 200, { registrations: registrations.list() }, corsHeaders);
+    try {
+      sendJson(response, 200, { registrations: registrations.list() }, corsHeaders);
+    } catch {
+      sendJson(response, 500, { code: 'internal_error', message: '服務暫時無法處理報名。' }, corsHeaders);
+    }
     return;
   }
 

@@ -4,8 +4,8 @@
 
 - 產品：活動展示與工作坊報名平台，服務獨立講師、小型主辦方與地方品牌。
 - 目標：快速建立具品牌感的活動頁，串起預覽、模擬報名與結果查看。
-- 目前已有靜態活動頁與獨立的本機 Node.js 報名 API；其他平台功能仍屬規劃。
-- 尚無套件設定、lockfile、CI 或環境變數範例；已有 Node.js 前端與 API 整合檢查。
+- 目前已有靜態活動頁、獨立的本機 Node.js 報名 API 與 SQLite 報名保存；其他平台功能仍屬規劃。
+- 尚無套件設定、lockfile 或 CI；已有 `.env.example` 與 Node.js 前端、API 整合檢查。
 - 此目錄目前已初始化 Git；使用 Git 指令前仍須確認環境。
 - 文件中的已完成敘述不是實作證據；功能與命令須以實際檔案確認。
 
@@ -30,7 +30,7 @@ PRD 中影片生成的問題仍待釐清，不屬於已確認的活動平台 MVP
 - 頁面素材位於 `assets/pictures/`，內容依 `assets/content.md`；修改活動頁時優先使用既有素材與已確認內容，不自行補造日期、地點、費用、名額或講師／學員心得。
 - 第一版頁面語言使用 `Coffee Journey Studio`、`Workshop`、`Offering`、`Session`、`Registration` 與 `FAQ`。
 - `Session` 以 Carousel + Card 呈現；每張場次卡必須包含日期、剩餘名額與報名狀態 Badge。可報名與報名快結束保留 CTA；報名截止必須停用 CTA 並說明截止原因。
-- `Registration Form` 必須保留姓名、Email、報名場次三個欄位。表單透過本機 Node.js API 提交，後端只在行程記憶體中暫存；不加入付款、加購或即時預訂。
+- `Registration Form` 必須保留姓名、Email、報名場次三個欄位。表單透過本機 Node.js API 提交，後端保存至本地 SQLite；不加入付款、加購或即時預訂。
 - 日期、地點、費用、名額等內容文件未提供時，顯示「待填寫」或清楚的資料待補說明，不以看似真實的示範值掩蓋缺資料。
 - 目前靜態頁不代表預定的 React/Vite SPA 已完成；若要轉換技術架構，須先確認任務範圍，不可將靜態頁狀態誤記為既有 SPA runtime。
 
@@ -47,7 +47,7 @@ PRD 中影片生成的問題仍待釐清，不屬於已確認的活動平台 MVP
 - 根目錄：`AGENTS.md` 提供全域規則，`README.md` 提供專案入口。
 - `memory-bank/`：產品、技術、設計、架構、實作計畫與進度文件。
 - `frontend/server.mjs`：只提供活動頁與圖片的本機靜態服務。
-- `server/`：本機 Node.js HTTP JSON API、輸入驗證與行程記憶體資料；目前沒有第三方執行期依賴。
+- `server/`：本機 Node.js HTTP JSON API、輸入驗證與 SQLite 資料邊界；目前沒有第三方執行期依賴。
 - 目前無局部 `AGENTS.md`；不為空目錄或少量文件另建規則。
 - 日後僅在重要子目錄有明顯不同規則時，考慮新增局部 `AGENTS.md`。
 
@@ -65,11 +65,11 @@ PRD 中影片生成的問題仍待釐清，不屬於已確認的活動平台 MVP
 
 ## Schema、版本與設定
 
-- 目前只有工作坊報名的基本驗證與行程記憶體模型；沒有資料庫或持久化模型。
-- 現階段不適用資料庫 migration，不預建 ORM、DTO 或多層 domain 架構。
+- 目前有工作坊報名的基本驗證與本地 SQLite v1 資料表；沒有 ORM 或通用 migration 架構。
+- 資料表首次啟動時初始化；既有格式不相容時拒絕啟動，不自動清空資料。
 - 實作時以驗證 schema 推導共享型別，功能模型只涵蓋 MVP 所需資料。
 - 本機保存建立後，僅在儲存格式與功能模型實際不同時分離 persistence model。
-- 本機資料採簡單版本號；格式不相容時可明示重設或重新載入示範資料。
+- SQLite 報名資料使用簡單版本號；格式不相容時拒絕啟動，須由使用者自行處理資料檔。
 - 復原只處理本應用資料；勿清除其他瀏覽器儲存內容。
 - 套件版本待初始化時明訂，使用 npm 並同步維護 manifest 與 lockfile。
 - 設定變更應同步更新範例及文件，範例只放非敏感預設值或佔位值。
@@ -80,6 +80,7 @@ PRD 中影片生成的問題仍待釐清，不屬於已確認的活動平台 MVP
 - 前端可用 `node frontend/server.mjs` 啟動；後端可用 `node server/index.mjs` 另行啟動。
 - `node --check script.js`、`node --check frontend/server.mjs` 與 `node --check server/index.mjs` 可檢查 JavaScript 語法。
 - `node --test frontend/server.test.mjs` 與 `node --test server/api.test.mjs` 可執行整合檢查。
+- `node --test server/registration-store.test.mjs` 可執行 SQLite 資料層檢查。
 - npm scripts、安裝、build、lint、format、typecheck、E2E 與 CI：`Not available yet`。
 - npm、ESLint、Prettier、Vitest、Playwright 均屬 Planned，不能宣稱可用。
 - Markdown lint 與 CI 尚未設定；新增設定後才記錄其真實入口。
