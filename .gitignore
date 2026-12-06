@@ -15,12 +15,3 @@ coverage/
 # Local editor and agent files
 .idea/
 .vscode/
-# Keep local Codex files private, except for the project-owned publish-audit skill.
-.codex/*
-!.codex/skills/
-.codex/skills/*
-!.codex/skills/safe-publish/
-!.codex/skills/safe-publish/**
-AGENTS.md
-memory-bank/
-openspec/
