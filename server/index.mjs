@@ -1,6 +1,8 @@
 import { createServer } from 'node:http';
 import { isAbsolute } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { createAdminAuth } from './admin-auth.mjs';
+import { handleAdminRequest } from './admin-routes.mjs';
 import { createRegistrationStore } from './registration-store.mjs';
 import { validateRegistration } from './validate-registration.mjs';
 
@@ -27,6 +29,10 @@ if (!databasePath || !isAbsolute(databasePath)) {
 }
 
 const registrations = createRegistrationStore(databasePath);
+const adminAuth = createAdminAuth({
+  username: process.env.ADMIN_USERNAME,
+  password: process.env.ADMIN_PASSWORD,
+});
 
 function sendJson(response, status, body, headers = {}) {
   response.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', ...headers });
@@ -66,6 +72,13 @@ const server = createServer(async (request, response) => {
     return;
   }
 
+  if (path.startsWith('/api/admin/')) {
+    await handleAdminRequest(request, response, {
+      path, origin, frontendOrigin, corsHeaders, auth: adminAuth, registrations, sendJson, readJson,
+    });
+    return;
+  }
+
   if (path !== '/api/registrations') {
     sendJson(response, 404, { code: 'not_found', message: '找不到此 API。' }, corsHeaders);
     return;
@@ -74,24 +87,15 @@ const server = createServer(async (request, response) => {
   if (request.method === 'OPTIONS') {
     response.writeHead(204, {
       ...corsHeaders,
-      'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+      'Access-Control-Allow-Methods': 'POST, OPTIONS',
       'Access-Control-Allow-Headers': 'Content-Type',
     });
     response.end();
     return;
   }
 
-  if (request.method === 'GET') {
-    try {
-      sendJson(response, 200, { registrations: registrations.list() }, corsHeaders);
-    } catch {
-      sendJson(response, 500, { code: 'internal_error', message: '服務暫時無法處理報名。' }, corsHeaders);
-    }
-    return;
-  }
-
   if (request.method !== 'POST') {
-    sendJson(response, 405, { code: 'method_not_allowed', message: '不支援此方法。' }, { ...corsHeaders, Allow: 'GET, POST, OPTIONS' });
+    sendJson(response, 405, { code: 'method_not_allowed', message: '不支援此方法。' }, { ...corsHeaders, Allow: 'POST, OPTIONS' });
     return;
   }
 

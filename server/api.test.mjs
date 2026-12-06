@@ -10,11 +10,18 @@ import test from 'node:test';
 const origin = 'http://localhost:8000';
 const port = 30_000 + Math.floor(Math.random() * 20_000);
 const baseUrl = `http://127.0.0.1:${port}/api/registrations`;
+const adminUrl = `http://127.0.0.1:${port}/api/admin`;
+const adminUsername = 'test-admin';
+const adminPassword = 'test-password';
 
-async function startServer(databasePath) {
+async function startServer(databasePath, { adminEnabled = true } = {}) {
   const child = spawn(process.execPath, ['server/index.mjs'], {
     cwd: new URL('..', import.meta.url),
-    env: { ...process.env, PORT: String(port), FRONTEND_ORIGIN: origin, REGISTRATION_DB_PATH: databasePath },
+    env: {
+      ...process.env, PORT: String(port), FRONTEND_ORIGIN: origin, REGISTRATION_DB_PATH: databasePath,
+      ADMIN_USERNAME: adminEnabled ? adminUsername : '',
+      ADMIN_PASSWORD: adminEnabled ? adminPassword : '',
+    },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
   let output = '';
@@ -48,6 +55,18 @@ async function post(body, headers = { 'Content-Type': 'application/json', Origin
   return fetch(baseUrl, { method: 'POST', headers, body: typeof body === 'string' ? body : JSON.stringify(body) });
 }
 
+async function login(password = adminPassword, loginOrigin = origin) {
+  return fetch(`${adminUrl}/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Origin: loginOrigin },
+    body: JSON.stringify({ username: adminUsername, password }),
+  });
+}
+
+async function adminList(cookie) {
+  return fetch(`${adminUrl}/registrations`, { headers: { Origin: origin, ...(cookie ? { Cookie: cookie } : {}) } });
+}
+
 test('registration API validates, stores, queries and persists on restart', async () => {
   const testDirectory = await mkdtemp(join(tmpdir(), 'registration-api-'));
   const databasePath = join(testDirectory, 'registrations.sqlite');
@@ -55,7 +74,13 @@ test('registration API validates, stores, queries and persists on restart', asyn
   try {
     running = await startServer(databasePath);
     let response = await fetch(baseUrl);
-    assert.deepEqual(await response.json(), { registrations: [] });
+    assert.equal(response.status, 405);
+    assert.equal(response.headers.get('allow'), 'POST, OPTIONS');
+    assert.ok(!(await response.text()).includes('registrations'));
+
+    response = await adminList();
+    assert.equal(response.status, 401);
+    assert.ok(!(await response.text()).includes('registrations'));
 
     response = await fetch(baseUrl, {
       method: 'OPTIONS',
@@ -65,6 +90,14 @@ test('registration API validates, stores, queries and persists on restart', asyn
     assert.equal(response.headers.get('access-control-allow-origin'), origin);
     assert.match(response.headers.get('access-control-allow-methods'), /POST/);
     assert.match(response.headers.get('access-control-allow-headers'), /Content-Type/i);
+
+    response = await fetch(`${adminUrl}/login`, {
+      method: 'OPTIONS',
+      headers: { Origin: origin, 'Access-Control-Request-Method': 'POST', 'Access-Control-Request-Headers': 'content-type' },
+    });
+    assert.equal(response.status, 204);
+    assert.equal(response.headers.get('access-control-allow-origin'), origin);
+    assert.equal(response.headers.get('access-control-allow-credentials'), 'true');
 
     response = await fetch(baseUrl, { headers: { Origin: 'http://localhost:9000' } });
     assert.equal(response.status, 403);
@@ -104,8 +137,33 @@ test('registration API validates, stores, queries and persists on restart', asyn
     response = await fetch(baseUrl, { method: 'DELETE' });
     assert.equal(response.status, 405);
 
-    response = await fetch(baseUrl);
+    response = await login('wrong-password');
+    assert.equal(response.status, 401);
+    assert.equal(response.headers.get('set-cookie'), null);
+
+    response = await login(adminPassword, 'http://localhost:9000');
+    assert.equal(response.status, 403);
+    assert.equal(response.headers.get('set-cookie'), null);
+
+    response = await login();
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get('access-control-allow-credentials'), 'true');
+    const setCookie = response.headers.get('set-cookie');
+    assert.match(setCookie, /HttpOnly; SameSite=Strict; Path=\/api\/admin/);
+    const cookie = setCookie.split(';', 1)[0];
+
+    response = await adminList(cookie);
+    assert.equal(response.status, 200);
     assert.deepEqual((await response.json()).registrations, [first, second]);
+
+    response = await fetch(`${adminUrl}/logout`, { method: 'POST', headers: { Origin: origin, Cookie: cookie } });
+    assert.equal(response.status, 204);
+    response = await adminList(cookie);
+    assert.equal(response.status, 401);
+
+    response = await login();
+    assert.equal(response.status, 200);
+    const preRestartCookie = response.headers.get('set-cookie').split(';', 1)[0];
     assert.deepEqual(running.output().trim().split('\n'), [
       `報名 API 已啟動：http://127.0.0.1:${port}`,
       '報名總筆數：1',
@@ -113,10 +171,15 @@ test('registration API validates, stores, queries and persists on restart', asyn
     ]);
     assert.ok(!running.output().includes('someone@example.com'));
     assert.ok(!running.output().includes('session-01'));
+    assert.ok(!running.output().includes(adminPassword));
 
     await stopServer(running.child);
     running = await startServer(databasePath);
-    response = await fetch(baseUrl);
+    response = await adminList(preRestartCookie);
+    assert.equal(response.status, 401);
+    response = await login();
+    assert.equal(response.status, 200);
+    response = await adminList(response.headers.get('set-cookie').split(';', 1)[0]);
     assert.deepEqual(await response.json(), { registrations: [first, second] });
   } finally {
     if (running && running.child.exitCode === null && running.child.signalCode === null) await stopServer(running.child);
@@ -149,6 +212,23 @@ test('registration API refuses an unusable or incompatible database', async () =
     assert.equal(reopened.prepare('PRAGMA user_version').get().user_version, 2);
     reopened.close();
   } finally {
+    await rm(testDirectory, { recursive: true, force: true });
+  }
+});
+
+test('unconfigured admin endpoints stay closed while registration POST remains available', async () => {
+  const testDirectory = await mkdtemp(join(tmpdir(), 'registration-api-no-admin-'));
+  let running;
+  try {
+    running = await startServer(join(testDirectory, 'registrations.sqlite'), { adminEnabled: false });
+    let response = await adminList();
+    assert.equal(response.status, 503);
+    assert.ok(!(await response.text()).includes('registrations'));
+
+    response = await post({ name: '測試', email: 'test@example.com', sessionId: 'session-01' });
+    assert.equal(response.status, 201);
+  } finally {
+    if (running && running.child.exitCode === null && running.child.signalCode === null) await stopServer(running.child);
     await rm(testDirectory, { recursive: true, force: true });
   }
 });

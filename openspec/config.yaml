@@ -9,11 +9,11 @@ context: |
   - 活動素材位於 assets/pictures/，內容依 assets/content.md；優先使用既有素材與已確認內容。
   - Session 使用 Carousel + Card；每張卡需保留日期、剩餘名額、報名狀態 Badge，以及依狀態決定 CTA。
   - Registration Form 保留姓名、Email、報名場次，並提交至本機 Node.js 報名 API。
-  - 報名 API 已使用本地 SQLite 保存，並有 Node.js API 與資料層測試；目前沒有 React/Vite SPA、套件設定、lockfile 或 CI。
+  - 報名 API 已使用本地 SQLite 保存，並有本機管理員登入與只讀報名頁；目前沒有 React/Vite SPA、套件設定、lockfile 或 CI。
 
   Product scope:
   - MVP 聚焦活動內容展示、有限品牌樣式、預覽、簡化表單、本機模擬報名與結果查看。
-  - 非目標包含正式帳號、雲端同步、真實金流、公開發布、SEO、多人協作、通知、CRM 與分析平台。
+  - 非目標包含正式帳號、雲端同步、真實金流、公開發布、SEO、多人協作、通知、CRM 與分析平台；本機環境帳密管理員不代表正式帳號系統。
 
   Data and content constraints:
   - 日期、地點、費用、名額、講師與心得等資料未提供時，使用「待填寫」或清楚的待補說明。

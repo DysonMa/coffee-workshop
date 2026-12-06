@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>報名管理｜Coffee Journey Studio</title>
+    <link rel="stylesheet" href="admin.css" />
+  </head>
+  <body>
+    <header class="admin-header">
+      <a class="brand" href="/">☕ <span>Coffee Journey Studio</span></a>
+      <span class="header-label">Registration / 本機管理</span>
+    </header>
+
+    <main class="admin-main">
+      <div class="intro">
+        <p class="eyebrow">COFFEE JOURNEY STUDIO / ADMIN</p>
+        <h1>報名資料管理</h1>
+        <p>僅供本機主辦方查看已收到的報名意願。活動資訊仍待確認。</p>
+      </div>
+
+      <section class="panel login-panel" id="login-panel" aria-labelledby="login-title">
+        <div class="panel-heading">
+          <div>
+            <p class="section-label">ADMIN LOGIN</p>
+            <h2 id="login-title">管理員登入</h2>
+          </div>
+        </div>
+        <form id="login-form">
+          <label for="admin-username">帳號</label>
+          <input id="admin-username" name="username" type="text" autocomplete="username" required />
+          <label for="admin-password">密碼</label>
+          <input id="admin-password" name="password" type="password" autocomplete="current-password" required />
+          <button class="button" type="submit">登入並查看報名</button>
+        </form>
+        <p id="login-status" class="status" role="status" aria-live="polite"></p>
+      </section>
+
+      <section class="panel list-panel" id="list-panel" aria-labelledby="list-title" hidden>
+        <div class="panel-heading">
+          <div>
+            <p class="section-label">REGISTRATIONS</p>
+            <h2 id="list-title">報名清單</h2>
+          </div>
+          <button id="logout-button" class="button button-outline" type="button">登出</button>
+        </div>
+        <p id="list-status" class="status" role="status" aria-live="polite"></p>
+        <div id="list-content" hidden>
+          <p id="empty-state" class="empty-state" hidden>目前尚無報名資料。</p>
+          <div id="table-wrap" class="table-wrap" hidden>
+            <table>
+              <thead><tr><th scope="col">姓名</th><th scope="col">Email</th><th scope="col">建立時間</th></tr></thead>
+              <tbody id="registration-rows"></tbody>
+            </table>
+          </div>
+          <button id="retry-button" class="text-button" type="button" hidden>重新載入清單</button>
+        </div>
+      </section>
+    </main>
+
+    <script src="admin.js" defer></script>
+  </body>
+</html>

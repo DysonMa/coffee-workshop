@@ -4,7 +4,7 @@
 
 - 產品：活動展示與工作坊報名平台，服務獨立講師、小型主辦方與地方品牌。
 - 目標：快速建立具品牌感的活動頁，串起預覽、模擬報名與結果查看。
-- 目前已有靜態活動頁、獨立的本機 Node.js 報名 API 與 SQLite 報名保存；其他平台功能仍屬規劃。
+- 目前已有靜態活動頁、獨立的本機 Node.js 報名 API、SQLite 報名保存與本機管理員查看頁；其他平台功能仍屬規劃。
 - 尚無套件設定、lockfile 或 CI；已有 `.env.example` 與 Node.js 前端、API 整合檢查。
 - 此目錄目前已初始化 Git；使用 Git 指令前仍須確認環境。
 - 文件中的已完成敘述不是實作證據；功能與命令須以實際檔案確認。
@@ -47,7 +47,7 @@ PRD 中影片生成的問題仍待釐清，不屬於已確認的活動平台 MVP
 - 根目錄：`AGENTS.md` 提供全域規則，`README.md` 提供專案入口。
 - `memory-bank/`：產品、技術、設計、架構、實作計畫與進度文件。
 - `frontend/server.mjs`：只提供活動頁與圖片的本機靜態服務。
-- `server/`：本機 Node.js HTTP JSON API、輸入驗證與 SQLite 資料邊界；目前沒有第三方執行期依賴。
+- `server/`：本機 Node.js HTTP JSON API、輸入驗證、管理員認證與 SQLite 資料邊界；目前沒有第三方執行期依賴。
 - 目前無局部 `AGENTS.md`；不為空目錄或少量文件另建規則。
 - 日後僅在重要子目錄有明顯不同規則時，考慮新增局部 `AGENTS.md`。
 
@@ -81,6 +81,7 @@ PRD 中影片生成的問題仍待釐清，不屬於已確認的活動平台 MVP
 - `node --check script.js`、`node --check frontend/server.mjs` 與 `node --check server/index.mjs` 可檢查 JavaScript 語法。
 - `node --test frontend/server.test.mjs` 與 `node --test server/api.test.mjs` 可執行整合檢查。
 - `node --test server/registration-store.test.mjs` 可執行 SQLite 資料層檢查。
+- `node --test server/admin-auth.test.mjs server/admin-routes.test.mjs` 可執行不需監聽埠的管理員認證與路由檢查。
 - npm scripts、安裝、build、lint、format、typecheck、E2E 與 CI：`Not available yet`。
 - npm、ESLint、Prettier、Vitest、Playwright 均屬 Planned，不能宣稱可用。
 - Markdown lint 與 CI 尚未設定；新增設定後才記錄其真實入口。
